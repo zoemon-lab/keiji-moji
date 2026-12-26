@@ -207,9 +207,14 @@ function bigHTML(lines){const [w,h]=sheetMM();const W=w*S.tx,H=h*S.ty;const fs=f
 // 分けて印刷：1枚ずつ切り出す
 function tiles(lines){const [w,h]=sheetMM();const out=[];for(let y=0;y<S.ty;y++)for(let x=0;x<S.tx;x++)out.push({x,y,html:`<div style="position:absolute;left:${-x*w}mm;top:${-y*h}mm;width:${w*S.tx}mm;height:${h*S.ty}mm">${bigHTML(lines)}</div>`});return out}
 const rtCSS=`ruby rt{font-size:.42em;font-weight:700;line-height:1;-webkit-text-stroke:0}`;
-function render(){$('#tabs').innerHTML='';$('#hdrR').innerHTML='';const G=groups();const [w,h]=sheetMM();const tot=G.length*S.tx*S.ty;
+const prT=G=>`🖨 印刷（${G.length*S.tx*S.ty}枚）`;
+function pvHTML(G){const [w,h]=sheetMM();
   // プレビューの倍率
   const maxW=Math.min(520,(innerWidth>900?innerWidth-520:innerWidth-60));const sc=Math.min(maxW/(w*S.tx),420/(h*S.ty))/3.78;
+  return `${G.slice(0,6).map((lines,gi)=>`<div><div class="lbl">${G.length>1?`${gi+1}枚目`:'できあがり'}${S.tx*S.ty>1?`（${S.tx}×${S.ty}枚を貼り合わせ）`:''}</div><div class="pp" style="width:${w*S.tx*3.78*sc}px;height:${h*S.ty*3.78*sc}px"><div style="transform:scale(${sc});transform-origin:0 0;position:absolute;inset:0">${bigHTML(lines)}${S.tx*S.ty>1?[...Array(S.tx-1)].map((_,i)=>`<div style="position:absolute;left:${(i+1)*w}mm;top:0;bottom:0;border-left:1mm dashed #3b82f6;height:${h*S.ty}mm"></div>`).join('')+[...Array(S.ty-1)].map((_,i)=>`<div style="position:absolute;top:${(i+1)*h}mm;left:0;border-top:1mm dashed #3b82f6;width:${w*S.tx}mm"></div>`).join(''):''}</div></div></div>`).join('')}${G.length>6?`<div class="muted small">ほか ${G.length-6} 枚</div>`:''}${!G.length?'<div class="empty">文字を入れてください</div>':''}`}
+// 結果の所だけ書きかえる（入力らんを作り直すと、かな漢字の変換がとぎれるため）
+function upPv(){const h=$('#pvs');if(!h)return;const G=groups();h.innerHTML=pvHTML(G);$('[data-act=print]').textContent=prT(G)}
+function render(){$('#tabs').innerHTML='';$('#hdrR').innerHTML='';const G=groups();const [w,h]=sheetMM();
   $('#main').innerHTML=`<style>${rtCSS}</style><div class="km"><div><div class="card"><div class="lbl">文字（改行で行をかえる・ふりがなは ｜漢字《かんじ》）</div><textarea class="inp w100" id="txt">${esc(S.txt)}</textarea>
     <div class="seg" style="margin-top:6px">${[['all','全部を1つに'],['line','1行ずつ別の紙'],['char','1文字ずつ別の紙']].map(([k,n])=>`<button class="${S.mode===k?'on':''}" data-mode="${k}">${n}</button>`).join('')}</div></div>
    <div class="card"><div class="grid2"><label class="fld"><span>紙</span><select class="inp" data-o="paper">${Object.keys(PAPER).map(k=>`<option ${S.paper===k?'selected':''}>${k}</option>`).join('')}</select></label><label class="fld"><span>向き</span><select class="inp" data-o="land"><option value="1" ${S.land?'selected':''}>横</option><option value="0" ${!S.land?'selected':''}>縦</option></select></label>
@@ -220,15 +225,15 @@ function render(){$('#tabs').innerHTML='';$('#hdrR').innerHTML='';const G=groups
      <label class="ck"><input type="checkbox" data-oc="ruby" ${S.ruby?'checked':''}>ふりがなを表示</label>
      <div class="lbl">分けて印刷（貼り合わせて大きく）</div><div class="row"><label>横 <select class="inp" data-o="tx">${[1,2,3,4].map(n=>`<option ${S.tx===n?'selected':''}>${n}</option>`).join('')}</select> 枚</label><label>× 縦 <select class="inp" data-o="ty">${[1,2,3,4].map(n=>`<option ${S.ty===n?'selected':''}>${n}</option>`).join('')}</select> 枚</label><span class="small muted">→ ${S.paper} ${S.tx*S.ty}枚で ${Math.round(w*S.tx)}×${Math.round(h*S.ty)}mm</span></div>
      <label class="fld"><span>まわりの余白 ${S.margin}mm</span><input type="range" min="0" max="40" data-o="margin" value="${S.margin}"></label>
-     <div class="row" style="margin-top:8px"><button class="btn main" data-act="print">🖨 印刷（${tot}枚）</button></div>
+     <div class="row" style="margin-top:8px"><button class="btn main" data-act="print">${prT(G)}</button></div>
      <p class="small muted">印刷の設定で、紙を「${S.paper}・${S.land?'横':'縦'}」、余白「なし」、倍率100%に。ふちなし印刷できないプリンターでは端が少し切れるので、余白を10mm以上に。</p></div></div>
-   <div class="pvs">${G.slice(0,6).map((lines,gi)=>`<div><div class="lbl">${G.length>1?`${gi+1}枚目`:'できあがり'}${S.tx*S.ty>1?`（${S.tx}×${S.ty}枚を貼り合わせ）`:''}</div><div class="pp" style="width:${w*S.tx*3.78*sc}px;height:${h*S.ty*3.78*sc}px"><div style="transform:scale(${sc});transform-origin:0 0;position:absolute;inset:0">${bigHTML(lines)}${S.tx*S.ty>1?[...Array(S.tx-1)].map((_,i)=>`<div style="position:absolute;left:${(i+1)*w}mm;top:0;bottom:0;border-left:1mm dashed #3b82f6;height:${h*S.ty}mm"></div>`).join('')+[...Array(S.ty-1)].map((_,i)=>`<div style="position:absolute;top:${(i+1)*h}mm;left:0;border-top:1mm dashed #3b82f6;width:${w*S.tx}mm"></div>`).join(''):''}</div></div></div>`).join('')}${G.length>6?`<div class="muted small">ほか ${G.length-6} 枚</div>`:''}${!G.length?'<div class="empty">文字を入れてください</div>':''}</div></div>`}
+   <div class="pvs" id="pvs">${pvHTML(G)}</div></div>`}
 const ACT={print(){const G=groups();const [w,h]=sheetMM();let html=`<style>${rtCSS}@page{size:${S.paper} ${S.land?'landscape':'portrait'};margin:0}</style>`;
   G.forEach((lines,gi)=>tiles(lines).forEach(t=>{html+=`<div style="position:relative;width:${w}mm;height:${h}mm;overflow:hidden;page-break-after:always">${t.html}${S.tx*S.ty>1?`<div style="position:absolute;right:3mm;bottom:2mm;font:7pt sans-serif;color:#999">${G.length>1?gi+1+'-':''}${t.y+1}段${t.x+1}列</div>`:''}</div>`}));printHTML(html,`${S.paper} ${S.land?'landscape':'portrait'}`,'0')}};
 document.addEventListener('click',e=>{const m=e.target.closest('[data-mode]');if(m){S.mode=m.dataset.mode;save();render();return}const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]&&!a.closest('dialog'))ACT[a.dataset.act](a)});
-let tmr;document.addEventListener('input',e=>{const el=e.target;if(el.id==='txt'){S.txt=el.value;save();clearTimeout(tmr);tmr=setTimeout(()=>{const st=el.selectionStart;render();const x=$('#txt');x.focus();x.setSelectionRange(st,st)},400);return}if(el.type==='range'&&el.dataset.o){S[el.dataset.o]=+el.value;save();render()}});
+let tmr;document.addEventListener('input',e=>{const el=e.target;if(el.id==='txt'){S.txt=el.value;save();clearTimeout(tmr);tmr=setTimeout(upPv,400);return}if(el.type==='range'&&el.dataset.o){S[el.dataset.o]=+el.value;save();render()}});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.o;if(k&&el.type!=='range'){let v=el.value;if(k==='land'||k==='vert')v=v==='1';else if(['tx','ty','weight','ow'].includes(k))v=+v;S[k]=v;save();render();return}if(el.dataset.oc){S[el.dataset.oc]=el.checked;save();render()}});
-addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,200)});
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(upPv,200)});
 document.fonts?.ready?.then(()=>render());
 $('#logo').onclick=()=>render();
 load();render();registerSW();
